@@ -1,0 +1,159 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  CUSTOMER
+  STAFF
+  MANAGER
+  ADMIN
+}
+
+enum CustomerType {
+  STUDENT
+  FACULTY
+  ADMIN_STAFF
+}
+
+enum OrderStatus {
+  PLACED
+  PAID
+  RECEIVED
+  PREPARING
+  READY
+  PICKED_UP
+  CANCELLED
+  EXPIRED
+}
+
+enum PaymentMethod {
+  CARD
+  WALLET
+}
+
+enum PaymentStatus {
+  APPROVED
+  DECLINED
+  REFUNDED
+}
+
+model User {
+  id           Int           @id @default(autoincrement())
+  name         String
+  email        String        @unique
+  passwordHash String
+  role         Role          @default(CUSTOMER)
+  customerType CustomerType?
+  dietaryPrefs String[]
+  foodPointId  Int?
+  foodPoint    FoodPoint?    @relation(fields: [foodPointId], references: [id])
+  orders       Order[]
+  reviews      Review[]
+  createdAt    DateTime      @default(now())
+}
+
+model FoodPoint {
+  id        Int        @id @default(autoincrement())
+  name      String
+  location  String
+  openTime  String
+  closeTime String
+  menuItems MenuItem[]
+  timeSlots TimeSlot[]
+  orders    Order[]
+  staff     User[]
+}
+
+model MenuItem {
+  id          Int         @id @default(autoincrement())
+  foodPointId Int
+  foodPoint   FoodPoint   @relation(fields: [foodPointId], references: [id])
+  name        String
+  price       Decimal     @db.Decimal(8, 2)
+  calories    Int
+  stockQty    Int
+  menuDate    DateTime    @db.Date
+  allergens   Allergen[]
+  orderItems  OrderItem[]
+  reviews     Review[]
+}
+
+model Allergen {
+  id        Int        @id @default(autoincrement())
+  name      String     @unique
+  menuItems MenuItem[]
+}
+
+model TimeSlot {
+  id          Int       @id @default(autoincrement())
+  foodPointId Int
+  foodPoint   FoodPoint @relation(fields: [foodPointId], references: [id])
+  startTime   DateTime
+  endTime     DateTime
+  capacity    Int       @default(20)
+  bookedCount Int       @default(0)
+  orders      Order[]
+
+  @@unique([foodPointId, startTime])
+}
+
+model Order {
+  id          Int         @id @default(autoincrement())
+  userId      Int
+  user        User        @relation(fields: [userId], references: [id])
+  foodPointId Int
+  foodPoint   FoodPoint   @relation(fields: [foodPointId], references: [id])
+  timeSlotId  Int
+  timeSlot    TimeSlot    @relation(fields: [timeSlotId], references: [id])
+  status      OrderStatus @default(PLACED)
+  totalPrice  Decimal     @db.Decimal(8, 2)
+  createdAt   DateTime    @default(now())
+  items       OrderItem[]
+  payment     Payment?
+  pickupQR    PickupQR?
+}
+
+model OrderItem {
+  id         Int      @id @default(autoincrement())
+  orderId    Int
+  order      Order    @relation(fields: [orderId], references: [id])
+  menuItemId Int
+  menuItem   MenuItem @relation(fields: [menuItemId], references: [id])
+  quantity   Int
+  unitPrice  Decimal  @db.Decimal(8, 2)
+}
+
+model Payment {
+  id      Int           @id @default(autoincrement())
+  orderId Int           @unique
+  order   Order         @relation(fields: [orderId], references: [id])
+  amount  Decimal       @db.Decimal(8, 2)
+  method  PaymentMethod
+  status  PaymentStatus
+  paidAt  DateTime      @default(now())
+}
+
+model PickupQR {
+  id        Int      @id @default(autoincrement())
+  orderId   Int      @unique
+  order     Order    @relation(fields: [orderId], references: [id])
+  token     String   @unique
+  expiresAt DateTime
+  isUsed    Boolean  @default(false)
+}
+
+model Review {
+  id         Int      @id @default(autoincrement())
+  userId     Int
+  user       User     @relation(fields: [userId], references: [id])
+  menuItemId Int
+  menuItem   MenuItem @relation(fields: [menuItemId], references: [id])
+  rating     Int
+  comment    String?
+  createdAt  DateTime @default(now())
+}
